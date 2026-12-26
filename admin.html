@@ -1,0 +1,39 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة تحكم ضاديّات</title>
+<style>body{font:16px/1.7 Tahoma,sans-serif;max-width:800px;margin:auto;padding:16px;background:#f3eee1;color:#4a3620}input,button,select{font:inherit;padding:8px;margin:4px}div.r{background:#fff;border-radius:8px;padding:8px;margin:8px 0}img{height:60px;vertical-align:middle}</style></head><body>
+<h1>لوحة التحكم</h1>
+<section id="login"><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="كلمة السر"><button id="go">دخول</button></section>
+<p id="msg"></p>
+<section id="panel" hidden><h2>واتساب</h2><input id="wn" placeholder="201012345678"><button id="ws">حفظ</button><details><summary>أسعار الشحن</summary><div id="ship"></div></details><h2>الطلبات</h2><div id="orders"></div>
+<h2>إضافة كتاب</h2><input id="t" placeholder="اسم الكتاب"><input id="a" placeholder="المؤلف"><input id="p" type="number" min="0" placeholder="السعر"><input id="c" placeholder="القسم"><input id="f" type="file" accept="image/*"><button id="add">إضافة</button>
+<h2>الكتب</h2><div id="books"></div></section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script>
+<script>
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),$=id=>document.getElementById(id);
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x??"";return e};
+const say=e=>$("msg").textContent=e?"حصل خطأ: "+e.message:"تم الحفظ";
+async function run(q){const {error}=await q;say(error);load()}
+async function load(){
+ const o=await db.from("orders").select("*").order("id",{ascending:false}).limit(100),b=await db.from("books").select("*").order("id");
+ if(o.error||b.error)return say(o.error||b.error);
+ $("orders").replaceChildren(...o.data.map(x=>{const d=el("div");d.className="r";const s=el("select");["جديد","اتأكد","اتشحن","اتسلم","ملغي"].forEach(v=>s.append(el("option",v)));s.value=x.status;s.onchange=()=>run(db.from("orders").update({status:s.value}).eq("id",x.id));
+ d.append(el("b","طلب "+x.id+": "+x.name+"، "+x.phone),el("div",(x.gov||"")+"، "+x.address),el("div",x.items.map(i=>i.title+" × "+i.qty).join("، ")+" | الإجمالي "+x.total),s);return d}));
+ $("books").replaceChildren(...b.data.map(x=>{const d=el("div");d.className="r";const i=el("img");i.src=x.image;const p=el("input");p.type="number";p.value=x.price;p.onchange=()=>run(db.from("books").update({price:+p.value}).eq("id",x.id));
+ const h=el("button",x.available?"إخفاء":"إظهار");h.onclick=()=>run(db.from("books").update({available:!x.available}).eq("id",x.id));const up=v=>run(db.from("books").update(v).eq("id",x.id));
+ const tog=(k,n)=>{const c=el("button",(x[k]?"✅ ":"⬜ ")+n);c.onclick=()=>up({[k]:!x[k]});return c};
+ const ds=el("input");ds.placeholder="وصف الكتاب";ds.value=x.description||"";ds.onchange=()=>up({description:ds.value});
+ const lb=el("label","📷 تغيير الصورة "),fi=el("input");fi.type="file";fi.accept="image/*";lb.append(fi);
+ fi.onchange=async()=>{const f=fi.files[0];if(!f)return;$("msg").textContent="بنرفع الصورة...";try{await up({image:await shrink(f)})}catch(e){say(e)}};
+ d.append(lb,el("br"),i,el("b"," "+x.title+" "),p,h,tog("best","الأكثر مبيعاً"),tog("is_new","وصل حديثاً"),ds);return d}));
+}
+const shrink=async f=>{const m=await createImageBitmap(f),c=document.createElement("canvas");c.width=400;c.height=Math.round(400*m.height/m.width);c.getContext("2d").drawImage(m,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)};
+$("add").onclick=async()=>{const t=$("t").value.trim(),c=$("c").value.trim(),f=$("f").files[0];if(!t||!c)return $("msg").textContent="اكتب الاسم والقسم";run(db.from("books").insert({title:t,category:c,author:$("a").value,price:+$("p").value,image:f?await shrink(f):""}))};
+async function extras(){
+ const s=await db.from("settings").select("*").single(),g=await db.from("shipping").select("*").order("gov");
+ if(s.data)$("wn").value=s.data.whatsapp;
+ $("ship").replaceChildren(...(g.data||[]).map(x=>{const d=el("div",x.gov+" "),p=el("input");p.type="number";p.min=0;p.value=x.fee;p.onchange=async()=>say((await db.from("shipping").update({fee:+p.value}).eq("gov",x.gov)).error);d.append(p);return d}));
+}
+$("ws").onclick=async()=>say((await db.from("settings").update({whatsapp:$("wn").value.trim()}).eq("id",1)).error);
+async function enter(){extras();$("login").hidden=true;$("panel").hidden=false;load()}
+$("go").onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});if(error)return say(error);enter()};
+db.auth.getSession().then(({data})=>data.session&&enter());
+</script></body></html>
