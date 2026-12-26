@@ -148,7 +148,8 @@ function input(type,ph){const i=el("input");i.type=type;i.placeholder=ph;return 
 async function openMe(note){const d=$("me"),m=el("p",note||"");
  if(!user){const em=input("email","الإيميل"),pw=input("password","كلمة السر (6 حروف على الأقل)");
   const go=async fn=>{m.textContent="لحظة...";const {data,error}=await db.auth[fn]({email:em.value.trim(),password:pw.value});
-   if(error||!data.session){m.textContent=fn==="signUp"?"معرفناش نعمل الحساب. راجع الإيميل وكلمة السر، أو جرب تسجل دخول.":"الإيميل أو كلمة السر غلط.";return}
+   if(error||!data.session){const c=(error&&error.message||"").toLowerCase();
+   m.textContent=!error?"الحساب اتعمل بس محتاج تأكيد من الإيميل.":c.includes("already")?"الإيميل ده مسجل قبل كده. دوس دخول.":c.includes("password")?"كلمة السر ضعيفة. اكتب 8 حروف وأرقام على الأقل.":c.includes("rate")?"محاولات كتير. استنى شوية وجرب تاني.":c.includes("invalid login")?"الإيميل أو كلمة السر غلط.":"حصل خطأ: "+error.message;return}
    user=data.session.user;d.close();$("msg").textContent="أهلاً بيك. دوس أكد الطلب عشان تكمل."};
   d.replaceChildren(el("h2","حسابك"),m,em,pw,btn("دخول",()=>go("signInWithPassword"),"main"),btn("حساب جديد",()=>go("signUp")),...(google?[btn("الدخول بجوجل",()=>db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}}))]:[]),close(d));
  }else{const list=el("div");
