@@ -25,12 +25,14 @@ async function load(){
   run(db.from("orders").update({status:st}).eq("id",x.id))};d.append(k)}
  if(x.status==="ملغي")d.style.opacity=.6;return d}));
  $("books").replaceChildren(...b.data.map(x=>{const d=el("div");d.className="r";const i=el("img");i.src=x.image;const p=el("input");p.type="number";p.value=x.price;p.onchange=()=>run(db.from("books").update({price:+p.value}).eq("id",x.id));
- const h=el("button",x.available?"إخفاء":"إظهار");h.onclick=()=>run(db.from("books").update({available:!x.available}).eq("id",x.id));const up=v=>run(db.from("books").update(v).eq("id",x.id));
+ const h=el("button",x.available?"إخفاء":"إظهار");h.onclick=()=>run(db.from("books").update({available:!x.available}).eq("id",x.id));const del=el("button","🗑️ حذف");del.style.color="#a33";del.onclick=()=>{if(confirm("تحذف «"+x.title+"» نهائياً؟"))run(db.from("books").delete().eq("id",x.id))};
+ const up=v=>run(db.from("books").update(v).eq("id",x.id));
  const tog=(k,n)=>{const c=el("button",(x[k]?"✅ ":"⬜ ")+n);c.onclick=()=>up({[k]:!x[k]});return c};
  const ds=el("input");ds.placeholder="وصف الكتاب";ds.value=x.description||"";ds.onchange=()=>up({description:ds.value});
  const lb=el("label","📷 تغيير الصورة "),fi=el("input");fi.type="file";fi.accept="image/*";lb.append(fi);
  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;$("msg").textContent="بنرفع الصورة...";try{await up({image:await shrink(f)})}catch(e){say(e)}};
- d.append(lb,el("br"),i,el("b"," "+x.title+" "),p,h,tog("best","الأكثر مبيعاً"),tog("is_new","وصل حديثاً"),ds);return d}));
+ d.append(lb,el("br"),i,el("b"," "+x.title+" "),p,h,del,tog("best","الأكثر مبيعاً"),tog("is_new","وصل حديثاً"),ds);
+ const ed=el("div");for(const[k,n]of[["title","الاسم"],["author","المؤلف"],["category","القسم"]]){const l=el("label",n+" "),v=el("input");v.value=x[k]||"";v.onchange=()=>{const t=v.value.trim();if(!t&&k!=="author"){v.value=x[k];return}up({[k]:t})};l.append(v);ed.append(l)}d.append(ed);return d}));
 }
 const shrink=async f=>{const m=await createImageBitmap(f),c=document.createElement("canvas");c.width=400;c.height=Math.round(400*m.height/m.width);c.getContext("2d").drawImage(m,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)};
 $("add").onclick=async()=>{const t=$("t").value.trim(),c=$("c").value.trim(),f=$("f").files[0];if(!t||!c)return $("msg").textContent="اكتب الاسم والقسم";run(db.from("books").insert({title:t,category:c,author:$("a").value,price:+$("p").value,image:f?await shrink(f):""}))};
