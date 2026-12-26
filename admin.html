@@ -13,10 +13,17 @@ const el=(t,x)=>{const e=document.createElement(t);e.textContent=x??"";return e}
 const say=e=>$("msg").textContent=e?"حصل خطأ: "+e.message:"تم الحفظ";
 async function run(q){const {error}=await q;say(error);load()}
 async function load(){
- const o=await db.from("orders").select("*").order("id",{ascending:false}).limit(100),b=await db.from("books").select("*").order("id");
+ const o=await db.from("orders").select("*").neq("status","ملغي").order("id",{ascending:false}).limit(100),b=await db.from("books").select("*").order("id");
  if(o.error||b.error)return say(o.error||b.error);
  $("orders").replaceChildren(...o.data.map(x=>{const d=el("div");d.className="r";const s=el("select");["جديد","اتأكد","اتشحن","اتسلم","ملغي"].forEach(v=>s.append(el("option",v)));s.value=x.status;s.onchange=()=>run(db.from("orders").update({status:s.value}).eq("id",x.id));
- d.append(el("b","طلب "+x.id+": "+x.name+"، "+x.phone),el("div",(x.gov||"")+"، "+x.address),el("div",x.items.map(i=>i.title+" × "+i.qty).join("، ")+" | الإجمالي "+x.total),s);return d}));
+ d.append(el("b","طلب "+x.id+": "+x.name+"، "+x.phone),el("div",(x.gov||"")+"، "+x.address),el("div",x.items.map(i=>i.title+" × "+i.qty).join("، ")+" | الإجمالي "+x.total),el("b","الحالة: "+x.status),el("br"));
+ for(const[label,st,color]of[["✔ تأكيد","اتأكد","#2f6b47"],["🚚 اتشحن","اتشحن","#1f4e79"],["📦 تم التسليم","اتسلم","#5b3a6e"],["✖ إلغاء","ملغي","#a33"]]){const k=el("button",label);k.style.cssText="background:"+color+";color:#fff;border:0;border-radius:8px";k.disabled=x.status===st;if(k.disabled)k.style.opacity=.4;
+  k.onclick=()=>{if(st==="ملغي"&&!confirm("تلغي الطلب رقم "+x.id+"؟"))return;{let n=x.phone.replace(/\D/g,"");if(n.startsWith("00"))n=n.slice(2);else if(n.startsWith("0"))n="2"+n;
+   const m={"اتأكد":"اتأكد ✅ وبنجهزه دلوقتي","اتشحن":"اتشحن 🚚","اتسلم":"اتسلم 📦 ونتمنى لك قراءة ممتعة","ملغي":"اتلغى ❌ ولو فيه أي استفسار كلمنا"}[st];
+   const t="أهلاً "+x.name+"،\nطلبك رقم "+x.id+" من ضَادِيّات "+m+"\n"+x.items.map(i=>"• "+i.title+" × "+i.qty).join("\n")+((st==="اتأكد"||st==="اتشحن")?"\nالإجمالي: "+x.total+" جنيه، الدفع عند الاستلام.\nالعنوان: "+x.address:"")+"\nشكراً ليك 🌿";
+   window.open("https://wa.me/"+n+"?text="+encodeURIComponent(t),"_blank")}
+  run(db.from("orders").update({status:st}).eq("id",x.id))};d.append(k)}
+ if(x.status==="ملغي")d.style.opacity=.6;return d}));
  $("books").replaceChildren(...b.data.map(x=>{const d=el("div");d.className="r";const i=el("img");i.src=x.image;const p=el("input");p.type="number";p.value=x.price;p.onchange=()=>run(db.from("books").update({price:+p.value}).eq("id",x.id));
  const h=el("button",x.available?"إخفاء":"إظهار");h.onclick=()=>run(db.from("books").update({available:!x.available}).eq("id",x.id));const up=v=>run(db.from("books").update(v).eq("id",x.id));
  const tog=(k,n)=>{const c=el("button",(x[k]?"✅ ":"⬜ ")+n);c.onclick=()=>up({[k]:!x[k]});return c};
@@ -33,7 +40,7 @@ async function extras(){
  $("ship").replaceChildren(...(g.data||[]).map(x=>{const d=el("div",x.gov+" "),p=el("input");p.type="number";p.min=0;p.value=x.fee;p.onchange=async()=>say((await db.from("shipping").update({fee:+p.value}).eq("gov",x.gov)).error);d.append(p);return d}));
 }
 $("ws").onclick=async()=>say((await db.from("settings").update({whatsapp:$("wn").value.trim()}).eq("id",1)).error);
-async function enter(){extras();$("login").hidden=true;$("panel").hidden=false;load()}
+async function enter(){const r=await db.rpc("is_admin");if(!r.data){$("msg").textContent="الحساب ده مش أدمن. ادخل بحساب الأدمن.";return}extras();$("login").hidden=true;$("panel").hidden=false;load()}
 $("go").onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});if(error)return say(error);enter()};
 db.auth.getSession().then(({data})=>data.session&&enter());
 </script></body></html>
